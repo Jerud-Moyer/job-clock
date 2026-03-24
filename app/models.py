@@ -1,5 +1,6 @@
 from app import db
 from sqlalchemy.ext.hybrid import hybrid_property
+from datetime import datetime
 
 class TimeEntry(db.Model):
     __tablename__ = 'time_entries'
@@ -105,4 +106,28 @@ class Job(db.Model):
             'client': self.client.to_dict(),
             'client_id': self.client_id,
             'last_clocked': self.last_clocked
+        }
+
+class Invoice(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    notes = db.Column(db.Text, nullable=True)
+    paid = db.Column(db.Boolean, default=False)
+    start_date = db.Column(db.DateTime, nullable=False)
+    end_date = db.Column(db.DateTime, nullable=False)
+    paid_at = db.Column(db.DateTime, nullable=True)
+    client_id = db.Column(db.Integer, db.ForeignKey('clients.id'), nullable=False)
+    client = db.relationship('Client', backref=db.backref('invoices', lazy=True))
+
+    def __repr__(self):
+        return f'<Invoice {self.id}>'
+
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'notes': self.notes,
+            'paid': self.paid,
+            'start_date': self.start_date,
+            'end_date': self.end_date,
+            'client': self.client.to_dict()
         }
