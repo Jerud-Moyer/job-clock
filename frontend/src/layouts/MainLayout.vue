@@ -23,7 +23,7 @@ const handleActivePage = (ap) => {
 
 <template>
 <div class="h-full w-full">
-    <Toolbar class="toolbar w-screen px-12">
+    <Toolbar class="toolbar w-screen px-12 z-100">
         <template #start>
             <p class="text-5xl text-primary flex">
                 JobCl
@@ -80,7 +80,7 @@ const handleActivePage = (ap) => {
             />  
         </template>
     </Toolbar>
-    <div class="w-full h-full p-4 pt-16">
+    <div class="h-full p-4 pt-16">
         <slot></slot>
     </div>
 </div>

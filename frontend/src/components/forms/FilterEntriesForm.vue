@@ -49,6 +49,21 @@ const handleEmitGetFilteredEntries = () => {
                     />   
                     <label>Start Time</label>
                 </FloatLabel>
+                <FloatLabel 
+                    variant="on"
+                    class="mb-6 w-full"    
+                >
+                    <Select 
+                        v-model="filterSet.job_id"
+                        :options="jobOptions"
+                        optionLabel="label"
+                        optionValue="value"
+                        class="min-w-[300px]"
+                    />
+                    <label>Select a Job</label>
+                </FloatLabel>
+            </div>
+            <div class="px-6">
                 <FloatLabel
                     variant="on"
                     class="mb-6"
@@ -62,21 +77,6 @@ const handleEmitGetFilteredEntries = () => {
                         class="min-w-[300px]"
                     />
                     <label>End Time</label>
-                </FloatLabel>
-            </div>
-            <div class="px-6">
-                <FloatLabel 
-                    variant="on"
-                    class="mb-6 w-full"    
-                >
-                    <Select 
-                        v-model="filterSet.job_id"
-                        :options="jobOptions"
-                        optionLabel="label"
-                        optionValue="value"
-                        class="min-w-[300px]"
-                    />
-                    <label>Select a Job</label>
                 </FloatLabel>
                 <FloatLabel 
                     variant="on"

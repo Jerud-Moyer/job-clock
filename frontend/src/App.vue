@@ -119,7 +119,7 @@ onMounted(() => {
 
 <template>
   <MainLayout>
-    <div>
+    <div class="container">
       <RouterView />
       <Toast />
       <LoadingDialog :loading="loading" />

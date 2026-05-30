@@ -2,9 +2,10 @@
 import { computed, inject, ref } from 'vue';
 import EntryForm from '../forms/EntryForm.vue';
 import clockApi from '../../utils/api/clock';
+import InvoiceForm from '../forms/InvoiceForm.vue';
 
 
-const { entries, totalHours, tableHeader } = defineProps({
+const { entries, totalHours, tableHeader, forSheets } = defineProps({
     entries: {
         type: Array,
         required: true
@@ -16,16 +17,30 @@ const { entries, totalHours, tableHeader } = defineProps({
    tableHeader: {
         type: String,
         default: ''
+   },
+   forSheets: {
+        type: Boolean,
+        default: false
    }
 })
 
-const emit = defineEmits(['refresh-list'])
+const emit = defineEmits(['refresh-list', 'show-invoice-form'])
 
 const { notify } = inject('toaster')
 const { setLoading } = inject('loading')
+
 const showEntryForm = ref(false)
 const selectedEntry = ref({})
-const rowsNum = computed(() => entries.length)
+// const showInvoiceForm = ref(false)
+
+const clientForInvoice = computed(() => (
+    entries[0]?.client_id || null
+))
+const showCreateInvoice = computed(() => forSheets && entries.length)
+
+// const sheetData = computed(() => ({
+//     start_date
+// }))
 
 const handleRefreshList = () => {
     showEntryForm.value = false
@@ -46,19 +61,49 @@ const handleInitUpdate = (id) => {
         .finally(() => setLoading(false))
 }
 
+const handleInitCreateInvoice = () => {
+    if(!entries.every(e => e.client_id == clientForInvoice.value)) {
+        notify('Invoices must have a single Client', 'error')
+    } else {
+        console.log('client id => ', clientForInvoice.value)
+        console.log('entries => ', entries)
+        notify('nice job fucko!', 'info')
+        emit('show-invoice-form', )
+    }
+}
+
 </script>
 
 <template>
 <div class="">
     <DataTable
         :value="entries"
-        :rows="rowsNum"
-        :responsiveLayout="'scroll'"
+        :scrollable="true"
+        scroll-height="80vh"
         class="w-full rounded-lg"
         data-key="id"
     >
         <template #header>
-            <p class="text-lg px-6">{{ tableHeader }}</p>
+            <div 
+                class="flex flex-row"
+                :class="showCreateInvoice ? 'justify-between' : 'justify-start'"
+            >
+                <p class="text-lg px-6">{{ tableHeader }}</p>
+                <div v-if="showCreateInvoice">
+                    <Button
+                        severity="success"
+                        label="Create Invoice"
+                        variant="outlined"
+                        @click="handleInitCreateInvoice"
+                    />
+                    <Button
+                        class="mx-6"
+                        severity="success"
+                        label="Export as CSV"
+                        variant="outlined"
+                    />
+                </div>
+            </div>
         </template>
         <Column field="client_name" header="Client"/>
         <Column field="job_name" header="Job"/>
@@ -96,6 +141,15 @@ const handleInitUpdate = (id) => {
             @action-succeeded="handleRefreshList"  
         />
     </Dialog>
+    <!-- <Dialog
+        v-model:visible="showInvoiceForm"
+        header="Make an Invoice"
+        modal
+        close-on-escape
+    >
+        <p>It's a Invoice man!!!</p>
+        <InvoiceForm />
+    </Dialog> -->
 </div>
 </template>
 

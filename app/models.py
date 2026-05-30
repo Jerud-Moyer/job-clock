@@ -33,7 +33,8 @@ class TimeEntry(db.Model):
             'notes': self.notes,
             'job_name': self.job.title,
             'job_id': self.job.id,
-            'client_name': self.client.client_name
+            'client_name': self.client.client_name,
+            'client_id': self.client_id
         }
 
     # def save(self, session):
@@ -87,6 +88,7 @@ class Client(db.Model):
 
 class Job(db.Model):
     __tablename__ = 'jobs'
+
     id = db.Column(db.Integer, primary_key=True)
     title = db.Column(db.String(100), nullable=False)
     description = db.Column(db.Text, nullable=True)
@@ -109,6 +111,8 @@ class Job(db.Model):
         }
 
 class Invoice(db.Model):
+    __tablename__ = 'invoices'
+
     id = db.Column(db.Integer, primary_key=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     notes = db.Column(db.Text, nullable=True)
@@ -129,5 +133,30 @@ class Invoice(db.Model):
             'paid': self.paid,
             'start_date': self.start_date,
             'end_date': self.end_date,
-            'client': self.client.to_dict()
+            'client': self.client.to_dict(),
+            'line_items': [li.to_dict() for li in self.line_items]
+        }
+
+class InvoiceLineItem(db.Model):
+    __tablename__ = 'invoice_line_items'
+
+    id = db.Column(db.Integer, primary_key=True)
+    invoice_id = db.Column(db.Integer, db.ForeignKey('invoices.id'), nullable=False)
+    job_id = db.Column(db.Integer, db.ForeignKey('jobs.id'), nullable=False)
+    hours = db.Column(db.Numeric(6, 2), nullable=False) # snapshot at generation time
+    rate = db.Column(db.Numeric(8, 2), nullable=True) # rate at billing time
+
+    invoice = db.relationship('Invoice', backref=db.backref('line_items', lazy=True))
+    job = db.relationship('Job')
+
+    def __repr__(self):
+        return f'<Invoice Line Item {self.id}>'
+
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'invoice_id': self.invoice_id,
+            'job_id': self.job_id,
+            'hours': self.hours,
+            'rate': self.rate,        
         }
