@@ -137,6 +137,11 @@ def get_filtered_entries():
         if key in data:
             query = query.filter(model_val == data[key])
 
+    if data.get('unbilled_only'):
+        query = query.filter(TimeEntry.invoice_id.is_(None), TimeEntry.currently_open.is_(False))
+
+    query = query.order_by(TimeEntry.start_time)
+
     filtered_entries = query.all()
 
     total_hours = timedelta()

@@ -51,6 +51,8 @@ class TimeEntry(db.Model):
             'client_name': self.client.client_name,
             'client_id': self.client_id,
             'invoice_id': self.invoice_id,
+            'invoice_number': self.invoice.number if self.invoice else None,
+            'invoice_status': self.invoice.status if self.invoice else None,
             'locked': self.is_locked
         }
 

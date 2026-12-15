@@ -1,7 +1,12 @@
-from datetime import datetime
-from flask import Blueprint, request, jsonify
+import os
+from datetime import datetime, date, timezone
+from io import BytesIO
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+from flask import Blueprint, request, jsonify, render_template, make_response
+from jinja2 import pass_context
 from sqlalchemy import func
-from app.models import Invoice, InvoiceLineItem, TimeEntry, Client, DETAIL_LEVELS
+from xhtml2pdf import pisa
+from app.models import Invoice, InvoiceLineItem, TimeEntry, Client, DETAIL_LEVELS, to_hours
 from app import db
 
 invoice_controller = Blueprint('invoice_controller', __name__)
@@ -236,3 +241,108 @@ def unbilled_summary():
         seconds = r.pop('seconds')
         rows.append({**r, 'hours': round(seconds / 3600, 2)})
     return jsonify({'unbilled': rows}), 200
+
+
+# ---------- PDF ----------
+
+def _resolve_tz(name):
+    for candidate in (name, os.getenv('INVOICE_TIMEZONE'), 'UTC'):
+        if candidate:
+            try:
+                return ZoneInfo(candidate)
+            except (ZoneInfoNotFoundError, ValueError):
+                continue
+    return ZoneInfo('UTC')
+
+
+@invoice_controller.app_template_filter('fmt_date')
+@pass_context
+def _fmt_date(ctx, value):
+    """Stored datetimes are naive UTC; show them in the viewer's timezone."""
+    if value is None:
+        return ''
+    if isinstance(value, datetime):
+        value = value.replace(tzinfo=timezone.utc).astimezone(ctx['tz']).date()
+    return value.strftime('%b %-d, %Y') if isinstance(value, date) else str(value)
+
+
+@invoice_controller.app_template_filter('money')
+def _money(value):
+    return f'${value:,.2f}'
+
+
+@invoice_controller.app_template_filter('fmt_hours')
+def _fmt_hours(value):
+    return f'{value:.2f}'
+
+
+def _business_info():
+    address = os.getenv('BUSINESS_ADDRESS', '')
+    return {
+        'name': os.getenv('BUSINESS_NAME', ''),
+        'email': os.getenv('BUSINESS_EMAIL', ''),
+        'phone': os.getenv('BUSINESS_PHONE', ''),
+        # use "|" to separate lines in .env, e.g. "123 Main St|Portland, OR 97201"
+        'address_lines': [line.strip() for line in address.split('|') if line.strip()],
+        'payment_instructions': os.getenv('PAYMENT_INSTRUCTIONS', ''),
+    }
+
+
+DEFAULT_LOGO = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'assets', 'invoice-logo.svg')
+
+
+def _logo_path():
+    """INVOICE_LOGO in .env overrides the bundled logo; set it to 'none' to hide it."""
+    path = os.getenv('INVOICE_LOGO', DEFAULT_LOGO)
+    return path if path.lower() != 'none' and os.path.isfile(path) else None
+
+
+def render_invoice_pdf(invoice, tz_name=None, detail_level=None):
+    line_items = invoice.line_items_dicts()
+    entries_by_job = {}
+    for e in sorted(invoice.time_entries, key=lambda e: e.start_time):
+        entries_by_job.setdefault(e.job_id, []).append({
+            'start_time': e.start_time,
+            'notes': e.notes,
+            'hours': to_hours(e.duration),
+        })
+
+    html = render_template(
+        'invoice_pdf.html',
+        tz=_resolve_tz(tz_name),
+        invoice=invoice,
+        client=invoice.client,
+        business=_business_info(),
+        logo_path=_logo_path(),
+        line_items=line_items,
+        entries_by_job=entries_by_job,
+        detailed=(detail_level or invoice.detail_level) == 'detailed',
+        total_hours=sum((li['hours'] for li in line_items), 0),
+        total_amount=sum((li['amount'] for li in line_items), 0),
+    )
+    out = BytesIO()
+    result = pisa.CreatePDF(html, dest=out, encoding='utf-8')
+    if result.err:
+        raise RuntimeError(f'PDF generation failed ({result.err} errors)')
+    return out.getvalue()
+
+
+@invoice_controller.route('/get-invoice-pdf/<int:invoice_id>', methods=['GET'])
+def get_invoice_pdf(invoice_id):
+    """?tz=America/Chicago  ?download=1  ?detail_level=detailed (one-off override)"""
+    invoice = Invoice.query.get_or_404(invoice_id)
+    override = request.args.get('detail_level')
+    if override and override not in DETAIL_LEVELS:
+        return _error(f'detail_level must be one of {DETAIL_LEVELS}', 400)
+
+    try:
+        pdf = render_invoice_pdf(invoice, request.args.get('tz'), override)
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+    filename = f"invoice-{invoice.number or f'draft-{invoice.id}'}.pdf"
+    disposition = 'attachment' if request.args.get('download') else 'inline'
+    response = make_response(pdf)
+    response.headers['Content-Type'] = 'application/pdf'
+    response.headers['Content-Disposition'] = f'{disposition}; filename="{filename}"'
+    return response

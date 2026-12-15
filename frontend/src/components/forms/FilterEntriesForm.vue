@@ -9,7 +9,8 @@ const filterSet = reactive({
     start_time: null,
     end_time: null,
     client_id: null,
-    job_id: null
+    job_id: null,
+    unbilled_only: false
 })
 
 const handleEmitGetFilteredEntries = () => {
@@ -93,7 +94,11 @@ const handleEmitGetFilteredEntries = () => {
                 </FloatLabel>
             </div>
         </div>
-        <div class="flex flex-row justify-end p-6">
+        <div class="flex flex-row justify-between items-center p-6">
+            <div class="flex flex-row items-center gap-2">
+                <Checkbox v-model="filterSet.unbilled_only" input-id="unbilled_only" binary />
+                <label for="unbilled_only" class="text-sm">Unbilled only</label>
+            </div>
             <Button
                 label="Submit"
                 variant="outlined"

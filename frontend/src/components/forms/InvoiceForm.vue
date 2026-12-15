@@ -1,122 +1,89 @@
 <script setup>
-import { onMounted, reactive } from 'vue';
-import { getLocalDateTime } from '../../utils/utils';
+import { inject, ref } from 'vue';
+import invoiceApi from '../../utils/api/invoices';
+import { formatDate } from '../../utils/utils';
 
+// Creates a DRAFT invoice. The server attaches every unbilled, closed entry
+// for the client inside the period (all jobs, not just the ones filtered on screen).
 const props = defineProps({
-    sheetData: {
-        type: Object,
-        default: () => ({
-            start_date: '',
-            end_date: '',
-            client_id: '',
-            job_id
-        })
-    }
+    clientId: { type: Number, required: true },
+    clientName: { type: String, default: '' },
+    startDate: { type: String, required: true }, // ISO
+    endDate: { type: String, required: true }    // ISO
 })
 
-const invoiceState = reactive({
-    notes: '',
-    paid: '',
-    paid_at: '',
-    start_time: '',
-    end_time: '',
-    client_id: '', 
-    job_id: ''
-})
+const emit = defineEmits(['created', 'action-canceled'])
 
-onMounted(() => {
-    const sheetKeys = Object.keys(props.sheetData)
-    Object.keys(invoiceState).forEach(k => {
-        if(sheetKeys.includes(k)) {
-            if(k === 'start_time' || k === 'end_time') {
-                console.log('WTAF?? ', getLocalDateTime(props.sheetData[k]))
-                invoiceState[k] = getLocalDateTime(props.sheetData[k])
-            } else {
-                invoiceState[k] = props.sheetData[k]
-            }
-        }
+const { notify } = inject('toaster')
+const { setLoading } = inject('loading')
+
+const detailOptions = [
+    { label: 'Summary (one line per job)', value: 'summary' },
+    { label: 'Detailed (list each entry)', value: 'detailed' }
+]
+const detailLevel = ref('summary')
+const notes = ref('')
+
+const handleCreate = () => {
+    setLoading(true)
+    invoiceApi.createDraft({
+        client_id: props.clientId,
+        start_date: props.startDate,
+        end_date: props.endDate,
+        notes: notes.value || null,
+        detail_level: detailLevel.value
     })
-})
+        .then(json => {
+            if (json.error) return notify(json.error, 'error')
+            notify(`Draft invoice created for ${props.clientName}.`, 'success')
+            emit('created', json.invoice)
+        })
+        .catch(() => notify('There was a problem creating that invoice.', 'error'))
+        .finally(() => setLoading(false))
+}
 </script>
 
 <template>
-<div class="flex flex-col p-4">
-    <div class="flex flex-row gap-6">
-        <div class="flex flex-col">
-            <FloatLabel
-                variant="on"
-                class="mb-6"
-            >
-                <DatePicker
-                    id="start_time"
-                    v-model="invoiceState.start_time"
-                    disabled
-                    class="min-w-30"
-                />
-                <label>Start Time</label>
-            </FloatLabel> 
-            <FloatLabel
-                variant="on"
-                class="mb-6"
-            >
-                <DatePicker
-                    id="end_time"
-                    v-model="invoiceState.end_time"
-                    disabled
-                    class="min-w-30"
-                />
-                <label>End Time</label>
-            </FloatLabel> 
-            <FloatLabel
-                variant="on"
-                class="mb-6"
-            >
-                <InputText
-                    id="job_id"
-                    v-model="invoiceState.job_id"
-                    disabled
-                    class="min-w-30"
-                />
-                <label>Job</label>
-            </FloatLabel> 
-        </div>
-        <div class="flex flex-col">
-            <FloatLabel
-                variant="on"
-                class="mb-6"
-            >
-                <InputText
-                    id="client_id"
-                    v-model="invoiceState.client_id"
-                    disabled
-                    class="min-w-30"
-                />
-                <label>Client</label>
-            </FloatLabel> 
-            <label 
-                class="mb-2 text-xs"
-                :class="invoiceState.paid ? 'text-sky-500' : ''"
-            >
-                Has this invoice been paid?
-            </label>
-            <ToggleSwitch
-                id="paid"
-                class="mb-8"
-                v-model="invoiceState.paid"
-            />
-                <FloatLabel
-                    variant="on"
-                    class=""
-                >
-                <DatePicker
-                    id="paid_at"
-                    v-model="invoiceState.paid_at"
-                    class="min-w-30"
-                    :disabled="!invoiceState.paid"
-                />
-                <label>Date Paid</label>
-            </FloatLabel> 
-        </div>
+<div class="flex flex-col p-4 gap-5 min-w-[420px]">
+    <div class="flex flex-col gap-1">
+        <p class="text-xs text-surface-400">Client</p>
+        <p class="text-lg">{{ clientName }}</p>
+    </div>
+    <div class="flex flex-col gap-1">
+        <p class="text-xs text-surface-400">Billing period</p>
+        <p>{{ formatDate(startDate) }} – {{ formatDate(endDate) }}</p>
+        <p class="text-xs text-surface-400 max-w-sm">
+            All unbilled entries for this client in this period are included,
+            across every job. You can remove entries from the draft before issuing it.
+        </p>
+    </div>
+    <div class="flex flex-col gap-2">
+        <p class="text-xs text-surface-400">Line item detail</p>
+        <SelectButton
+            v-model="detailLevel"
+            :options="detailOptions"
+            option-label="label"
+            option-value="value"
+            :allow-empty="false"
+        />
+    </div>
+    <FloatLabel variant="on">
+        <Textarea id="invoice_notes" v-model="notes" rows="3" class="w-full" />
+        <label for="invoice_notes">Notes (printed on invoice)</label>
+    </FloatLabel>
+    <div class="flex flex-row justify-end gap-4">
+        <Button
+            label="Cancel"
+            severity="warn"
+            variant="outlined"
+            @click="emit('action-canceled')"
+        />
+        <Button
+            label="Create Draft"
+            severity="success"
+            variant="outlined"
+            @click="handleCreate"
+        />
     </div>
 </div>
 </template>
