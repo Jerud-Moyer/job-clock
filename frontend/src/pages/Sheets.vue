@@ -75,7 +75,9 @@ const handleInvoiceDeleted = () => {
 </script>
 
 <template>
-<div class="flex flex-col justify-center w-full">
+<!-- Fixed width (like Clients/Jobs) so switching tabs doesn't resize the page:
+     #app shrink-wraps its content, so w-full alone would follow the active panel. -->
+<div class="flex flex-col justify-center w-[min(1232px,calc(100vw-3rem))]">
     <p class="text-3xl text-left px-6 mb-6">Time Sheets & Invoices</p>
     <Tabs v-model:value="tabsValue" class="rounded-lg w-full">
         <TabList>

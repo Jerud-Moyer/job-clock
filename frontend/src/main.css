@@ -1,44 +1,72 @@
-/* @layer tailwind-base, primevue, tailwind-utilities; */
-/* @layer theme, primevue, tailwindcss; */
-
-@import "primeicons/primeicons.css";
+/* 1. Imports ------------------------------------------------------------ */
 @import "tailwindcss";
 @import "tailwindcss-primeui";
+@import "primeicons/primeicons.css";
+@import "./style.css";
+
+/* PrimeVue toggles dark mode with the .p-dark class; make Tailwind's dark: match. */
 @custom-variant dark (&:where(.p-dark, .p-dark *));
 
-/* Tailwind/Primevue overrides */
-button.p-tab:focus {
-    outline: none;
+/* 2. Theme -------------------------------------------------------------- */
+@theme {
+    /* gives us the `animate-fade-in` utility */
+    --animate-fade-in: fade-in 0.3s ease;
+
+    @keyframes fade-in {
+        from { opacity: 0; }
+        to { opacity: 1; }
+    }
 }
 
+/* 3. PrimeVue ----------------------------------------------------------- */
+
+/* Tabs: square tabs, no focus outline, rounded outer corners */
 button.p-tab {
     border-radius: 0;
 }
 
-.p-datatable-header,
+button.p-tab:focus {
+    outline: none;
+}
+
 .p-tablist-tab-list {
     border-radius: .5rem .5rem 0 0;
 }
 
-.p-datatable-table-container,
 .p-tabpanels {
     border-radius: 0 0 .5rem .5rem;
 }
 
-@keyframes dialog-fade-in { 
-    /* this is all just so we dont see the loading indicator
-    on the super quick network calls, just on the really long ones
-    where the app is asleep and such */
-    0% { opacity: 0; } 
-    40% { opacity: 0; } 
-    100% { opacity: 1; } 
+/* Inactive panels are display:none, so this replays on every tab switch. */
+.p-tabpanel-active {
+    @apply animate-fade-in;
 }
 
+/* DataTable: rounded corners to match the tabs */
+.p-datatable-header {
+    border-radius: .5rem .5rem 0 0;
+}
+
+.p-datatable-table-container {
+    border-radius: 0 0 .5rem .5rem;
+}
+
+/* 4. Components --------------------------------------------------------- */
+
+/* LoadingDialog: transparent, and only visible on slow requests.
+   The mask stays invisible for the first 40% of the fade, so quick
+   network calls never flash it; you only see it when the server is waking up. */
 .p-dialog.loading-dialog {
-    --p-dialog-background: transparent!important;
-    --p-dialog-border-color: transparent!important;
+    --p-dialog-background: transparent !important;
+    --p-dialog-border-color: transparent !important;
 }
 
 .loading-dialog-mask {
-    animation: dialog-fade-in 1s ease;
+    animation: loading-dialog-fade-in 1s ease;
+}
+
+@keyframes loading-dialog-fade-in {
+    0% { opacity: 0; }
+    40% { opacity: 0; }
+    100% { opacity: 1; }
 }
