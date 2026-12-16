@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+    @page {
+        size: letter;
+        margin: 0.75in 0.75in 1in 0.75in;
+        @frame footer {
+            -pdf-frame-content: footer;
+            bottom: 0.4in; height: 0.4in;
+            left: 0.75in; right: 0.75in;
+        }
+    }
+    body { font-family: Helvetica; font-size: 10pt; color: #222; }
+    h1 { font-size: 24pt; margin: 0; color: #3c3c3b; }
+    .muted { color: #666; }
+    .small { font-size: 8.5pt; }
+    .right { text-align: right; }
+    .draft { color: #b91c1c; font-size: 14pt; font-weight: bold; }
+    .void { color: #b91c1c; font-size: 14pt; font-weight: bold; }
+    .paid { color: #15803d; font-size: 14pt; font-weight: bold; }
+
+    table { width: 100%; }
+    .header td { vertical-align: top; }
+    .accent-rule { border-top: 1.5pt solid #d8973c; margin-top: 12pt; height: 0; font-size: 1pt; }
+    .parties td { vertical-align: top; padding-top: 14pt; }
+    .label { font-size: 8pt; color: #666; text-transform: uppercase; padding-bottom: 3pt; }
+
+    .items { margin-top: 20pt; }
+    .items th {
+        background-color: #3d6b5d; color: #fff; font-weight: bold;
+        padding: 5pt 6pt 3pt 6pt; text-align: left;
+    }
+    .items td { padding: 5pt 6pt 3pt 6pt; border-bottom: 0.5pt solid #ddd; }
+    .items th.right, .items td.right { text-align: right; }
+    .items .job td { font-weight: bold; }
+    .items .entry td { font-size: 8.5pt; color: #555; border-bottom: none; padding-top: 2pt; padding-bottom: 1pt; }
+    .items .entry-last td { border-bottom: 0.5pt solid #ddd; padding-bottom: 5pt; }
+
+    .totals { margin-top: 10pt; }
+    .totals td { padding: 3pt 6pt; }
+    .totals .grand td { font-size: 12pt; font-weight: bold; border-top: 1pt solid #3d6b5d; padding-top: 5pt; }
+
+    .notes { margin-top: 24pt; }
+</style>
+</head>
+<body>
+
+<table class="header">
+    <tr>
+        <td width="50%">
+            {% if logo_path %}<img src="{{ logo_path }}" width="126" height="90">{% endif %}
+        </td>
+        <td width="50%" class="right">
+            <h1>INVOICE</h1>
+            {% if invoice.status == 'draft' %}<div class="draft">DRAFT &mdash; NOT ISSUED</div>{% endif %}
+            {% if invoice.status == 'void' %}<div class="void">VOID</div>{% endif %}
+            {% if invoice.status == 'paid' %}<div class="paid">PAID {{ invoice.paid_at|fmt_date }}</div>{% endif %}
+            <b>Invoice #</b> {{ invoice.number or 'Draft' }}<br>
+            <b>Date</b> {{ (invoice.issued_at or invoice.created_at)|fmt_date }}<br>
+            {% if invoice.due_date %}<b>Due</b> {{ invoice.due_date|fmt_date }}<br>{% endif %}
+            <b>Period</b> {{ invoice.start_date|fmt_date }} &ndash; {{ invoice.end_date|fmt_date }}
+        </td>
+    </tr>
+</table>
+
+<div class="accent-rule">&nbsp;</div>
+
+<table class="parties">
+    <tr>
+        <td width="50%">
+            <div class="label">From</div>
+            {% if business.name %}<b>{{ business.name }}</b><br>{% endif %}
+            {% for line in business.address_lines %}{{ line }}<br>{% endfor %}
+            {% if business.email %}{{ business.email }}<br>{% endif %}
+            {% if business.phone %}{{ business.phone }}{% endif %}
+        </td>
+        <td width="50%">
+            <div class="label">Bill To</div>
+            <b>{{ client.client_name }}</b><br>
+            {% if client.street_address %}{{ client.street_address }}<br>{% endif %}
+            {% if client.city or client.state or client.zip_code %}
+                {{ client.city }}{% if client.city and client.state %}, {% endif %}{{ client.state }} {{ client.zip_code }}<br>
+            {% endif %}
+            {{ client.email }}
+        </td>
+    </tr>
+</table>
+
+<table class="items" repeat="1">
+    <thead>
+        <tr>
+            <th width="58%">Description</th>
+            <th width="12%" class="right">Hours</th>
+            <th width="14%" class="right">Rate</th>
+            <th width="16%" class="right">Amount</th>
+        </tr>
+    </thead>
+    <tbody>
+    {% for item in line_items %}
+        <tr class="job">
+            <td>{{ item.description }}</td>
+            <td class="right">{{ item.hours|fmt_hours }}</td>
+            <td class="right">{{ item.rate|money }}</td>
+            <td class="right">{{ item.amount|money }}</td>
+        </tr>
+        {% if detailed %}
+            {% set job_entries = entries_by_job.get(item.job_id, []) %}
+            {% for e in job_entries %}
+            <tr class="entry{% if loop.last %} entry-last{% endif %}">
+                <td>&nbsp;&nbsp;&nbsp;{{ e.start_time|fmt_date }}{% if e.notes %} &mdash; {{ e.notes }}{% endif %}</td>
+                <td class="right">{{ e.hours|fmt_hours }}</td>
+                <td></td>
+                <td></td>
+            </tr>
+            {% endfor %}
+        {% endif %}
+    {% endfor %}
+    </tbody>
+</table>
+
+<table class="totals">
+    <tr>
+        <td width="70%" class="right muted">Total hours</td>
+        <td width="30%" class="right">{{ total_hours|fmt_hours }}</td>
+    </tr>
+    <tr class="grand">
+        <td class="right">Amount due</td>
+        <td class="right">{{ total_amount|money }}</td>
+    </tr>
+</table>
+
+{% if invoice.notes %}
+<div class="notes">
+    <div class="label">Notes</div>
+    {{ invoice.notes }}
+</div>
+{% endif %}
+
+{% if business.payment_instructions %}
+<div class="notes">
+    <div class="label">Payment</div>
+    {{ business.payment_instructions }}
+</div>
+{% endif %}
+
+<div id="footer" class="small muted right">
+    {{ invoice.number or 'Draft' }} &middot; page <pdf:pagenumber> of <pdf:pagecount>
+</div>
+
+</body>
+</html>

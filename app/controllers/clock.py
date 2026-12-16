@@ -43,8 +43,13 @@ def add_entry():
 def update_entry(entry_id):
     data = request.get_json()
     entry = TimeEntry.query.get_or_404(entry_id)
+    if entry.is_locked:
+        return jsonify({'error': f'Entry is on invoice {entry.invoice.number} and can no longer be edited.'}), 409
 
     c_id = db.session.query(Job).filter(Job.id == data['job_id']).first().client_id
+    # Moving a draft-invoiced entry to another client's job takes it off that draft.
+    if entry.invoice_id is not None and c_id != entry.invoice.client_id:
+        entry.invoice = None
 
     entry.start_time = data.get('start_time', entry.start_time)
     entry.end_time = data.get('end_time', entry.end_time)
@@ -132,6 +137,11 @@ def get_filtered_entries():
         if key in data:
             query = query.filter(model_val == data[key])
 
+    if data.get('unbilled_only'):
+        query = query.filter(TimeEntry.invoice_id.is_(None), TimeEntry.currently_open.is_(False))
+
+    query = query.order_by(TimeEntry.start_time)
+
     filtered_entries = query.all()
 
     total_hours = timedelta()
@@ -158,6 +168,8 @@ def get_entries_by_client(id):
 @clock_controller.route('/delete-entry/<int:entry_id>', methods=['DELETE'])
 def delete_entry(entry_id):
     entry = TimeEntry.query.get_or_404(entry_id)
+    if entry.is_locked:
+        return jsonify({'error': f'Entry is on invoice {entry.invoice.number} and can no longer be deleted.'}), 409
     db.session.delete(entry)
     try:
         db.session.commit()

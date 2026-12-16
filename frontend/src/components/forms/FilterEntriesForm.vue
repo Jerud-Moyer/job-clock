@@ -9,7 +9,8 @@ const filterSet = reactive({
     start_time: null,
     end_time: null,
     client_id: null,
-    job_id: null
+    job_id: null,
+    unbilled_only: false
 })
 
 const handleEmitGetFilteredEntries = () => {
@@ -49,6 +50,21 @@ const handleEmitGetFilteredEntries = () => {
                     />   
                     <label>Start Time</label>
                 </FloatLabel>
+                <FloatLabel 
+                    variant="on"
+                    class="mb-6 w-full"    
+                >
+                    <Select 
+                        v-model="filterSet.job_id"
+                        :options="jobOptions"
+                        optionLabel="label"
+                        optionValue="value"
+                        class="min-w-[300px]"
+                    />
+                    <label>Select a Job</label>
+                </FloatLabel>
+            </div>
+            <div class="px-6">
                 <FloatLabel
                     variant="on"
                     class="mb-6"
@@ -62,21 +78,6 @@ const handleEmitGetFilteredEntries = () => {
                         class="min-w-[300px]"
                     />
                     <label>End Time</label>
-                </FloatLabel>
-            </div>
-            <div class="px-6">
-                <FloatLabel 
-                    variant="on"
-                    class="mb-6 w-full"    
-                >
-                    <Select 
-                        v-model="filterSet.job_id"
-                        :options="jobOptions"
-                        optionLabel="label"
-                        optionValue="value"
-                        class="min-w-[300px]"
-                    />
-                    <label>Select a Job</label>
                 </FloatLabel>
                 <FloatLabel 
                     variant="on"
@@ -93,7 +94,11 @@ const handleEmitGetFilteredEntries = () => {
                 </FloatLabel>
             </div>
         </div>
-        <div class="flex flex-row justify-end p-6">
+        <div class="flex flex-row justify-between items-center p-6">
+            <div class="flex flex-row items-center gap-2">
+                <Checkbox v-model="filterSet.unbilled_only" input-id="unbilled_only" binary />
+                <label for="unbilled_only" class="text-sm">Unbilled only</label>
+            </div>
             <Button
                 label="Submit"
                 variant="outlined"
