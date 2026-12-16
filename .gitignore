@@ -1,5 +1,12 @@
-.job-clock/
+# Python
 __pycache__/
+*.pyc
+
+# Virtualenv
+.job_clock/
+
+# Local secrets/settings (see .env.example)
 .env
 
-
+# macOS
+.DS_Store

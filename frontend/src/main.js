@@ -7,6 +7,9 @@ import primeTheme from "./theme.js"
 import ToastService from 'primevue/toastservice'
 import ConfirmationService from 'primevue/confirmationservice'
 import Tooltip from 'primevue/tooltip'
+import { installSessionExpiryHandler } from './utils/auth'
+
+installSessionExpiryHandler(router)
 
 const app = createApp(App)
 app.use(router)

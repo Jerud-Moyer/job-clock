@@ -1,11 +1,15 @@
 <script setup>
-import { onMounted, provide, ref } from 'vue';
+import { provide, ref, watch } from 'vue';
+import { useRoute } from 'vue-router';
 import MainLayout from './layouts/MainLayout.vue'
 import { useToast } from 'primevue';
 import clockApi from './utils/api/clock'
 import joBApi from './utils/api/jobs'
 import clientApi from './utils/api/clients'
 import LoadingDialog from './components/LoadingDialog.vue';
+import { authState } from './utils/auth';
+
+const route = useRoute()
 
 // notifications
 const toast = useToast()
@@ -94,7 +98,8 @@ provide('options-store', {
   clientOptions
 })
 
-onMounted(() => {
+// Startup data needs a session: load it once logged in, clear it on logout.
+const loadStartupData = () => {
   clockApi.checkForOpenEntry()
     .then(res => {
       if(res.time_entry) {
@@ -113,18 +118,36 @@ onMounted(() => {
   clientApi.getClientOptions()
     .then(res => clientOptions.value = res.options)
     .catch(err => notify(`There has been a problem: ${err}`, 'error'))
-})
+}
+
+const clearStartupData = () => {
+  setClockedStatus(false)
+  setJobWorking('')
+  setOpenEntryId(null)
+  setStartTime(null)
+  jobOptions.value = []
+  clientOptions.value = []
+}
+
+watch(() => authState.user?.email, (email) => {
+  if (email) loadStartupData()
+  else clearStartupData()
+}, { immediate: true })
 
 </script>
 
 <template>
-  <MainLayout>
+  <!-- the login page renders without the toolbar/nav -->
+  <div v-if="route.meta.public" class="container">
+    <RouterView />
+  </div>
+  <MainLayout v-else>
     <div class="container">
       <RouterView />
-      <Toast />
-      <LoadingDialog :loading="loading" />
     </div>
   </MainLayout>
+  <Toast />
+  <LoadingDialog :loading="loading" />
 </template>
 
 <style scoped>
