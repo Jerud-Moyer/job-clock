@@ -2,14 +2,15 @@ import os
 from flask import Flask, send_from_directory
 from flask_sqlalchemy import SQLAlchemy
 from flask_migrate import Migrate
-from flask_cors import CORS
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 db = SQLAlchemy()
 
 def create_app():
-    print("Database URL:", os.getenv('DATABASE_URL'))
     app = Flask(__name__, static_folder='../dist', static_url_path='/')
-    CORS(app, resources={r"/api/*": {"origins": "*"}})
+    # Heroku terminates TLS at its router; trust its X-Forwarded-* headers so
+    # request.is_secure is true there (needed for Secure session cookies).
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 
     uri = os.getenv("DATABASE_URL")
     

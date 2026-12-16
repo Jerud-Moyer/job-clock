@@ -2,6 +2,15 @@
 import { ref, inject, computed } from 'vue';
 import { Toolbar } from 'primevue';
 import { getLocalDateTime, getReadableDate } from '../utils/utils';
+import { useRouter } from 'vue-router';
+import { authState, logout } from '../utils/auth';
+
+const router = useRouter()
+
+const handleLogout = async () => {
+    await logout()
+    router.push('/login')
+}
 
 const {
     startTime,
@@ -78,6 +87,17 @@ const handleActivePage = (ap) => {
                 :class="activePage == 'd' ? 'active' : ''"
                 @click="() => handleActivePage('d')"
             />  
+            <Button
+                v-if="authState.user"
+                icon="pi pi-sign-out"
+                severity="secondary"
+                text
+                rounded
+                class="ml-4"
+                aria-label="Log out"
+                v-tooltip.bottom="`Log out ${authState.user.first_name || authState.user.email}`"
+                @click="handleLogout"
+            />
         </template>
     </Toolbar>
     <div class="h-full p-4 pt-16">
